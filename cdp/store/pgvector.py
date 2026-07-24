@@ -126,7 +126,12 @@ class PgVectorCustomerStore:
             row = cur.fetchone()
         if row is None or row[0] is None:
             return None
-        return l2_normalize(np.asarray(row[0], dtype=np.float32))[0]
+        # With the vector type registered, AVG() comes back as a pgvector
+        # Vector object rather than a sequence of floats.
+        value = row[0]
+        if hasattr(value, "to_numpy"):
+            value = value.to_numpy()
+        return l2_normalize(np.asarray(value, dtype=np.float32))[0]
 
     def fact_count(self, customer_id: str) -> int:
         with self._conn.cursor() as cur:
