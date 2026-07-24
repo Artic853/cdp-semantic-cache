@@ -54,7 +54,10 @@ class PgVectorCustomerStore:
         from pgvector.psycopg import register_vector
 
         self.embedder = embedder
-        self.ef_search = ef_search
+        # Coerced to int at construction: this value is interpolated directly
+        # into a SET statement (Postgres rejects bind parameters there), so it
+        # must never be attacker-controlled text.
+        self.ef_search = int(ef_search)
         self._conn = psycopg.connect(dsn, autocommit=True)
         with self._conn.cursor() as cur:
             cur.execute("CREATE EXTENSION IF NOT EXISTS vector")
@@ -90,7 +93,11 @@ class PgVectorCustomerStore:
     def search(self, customer_id: str, query_vec: np.ndarray, k: int = 5) -> list[SearchHit]:
         vec = l2_normalize(query_vec)[0]
         with self._conn.cursor() as cur:
-            cur.execute("SET LOCAL hnsw.ef_search = %s", (self.ef_search,))
+            # Postgres does not accept bind parameters in SET, so the value is
+            # interpolated -- it is an int coerced in __init__. SET LOCAL would
+            # be a no-op here because the connection is autocommit (no
+            # surrounding transaction), so this sets it for the session.
+            cur.execute(f"SET hnsw.ef_search = {self.ef_search}")
             cur.execute(
                 "SELECT customer_id, kind, body, EXTRACT(EPOCH FROM ts), meta,"
                 "       1 - (embedding <=> %s) AS similarity"

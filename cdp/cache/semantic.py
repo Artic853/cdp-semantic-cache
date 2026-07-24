@@ -120,7 +120,18 @@ class RediSearchIndex:
 
     def _ensure_index(self, m: int, ef_construction: int) -> None:
         from redis.commands.search.field import TagField, VectorField
-        from redis.commands.search.indexDefinition import IndexDefinition, IndexType
+
+        try:
+            # redis-py >= 6 renamed this module to snake_case.
+            from redis.commands.search.index_definition import (
+                IndexDefinition,
+                IndexType,
+            )
+        except ImportError:  # redis-py < 6
+            from redis.commands.search.indexDefinition import (
+                IndexDefinition,
+                IndexType,
+            )
 
         try:
             self.client.ft(self.index_name).info()
