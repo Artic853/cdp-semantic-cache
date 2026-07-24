@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cdp"
+version = "0.1.0"
+description = "AI-powered customer data platform with hierarchical semantic caching"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "redis>=5.0",
+]
+
+[project.optional-dependencies]
+# The local embedding model. Heavy (pulls torch); optional so CI can run the
+# caching logic on the hashing backend without it.
+local = ["sentence-transformers>=3.0", "truststore>=0.9"]
+# AWS path.
+bedrock = ["boto3>=1.34"]
+# Real backing stores (the in-memory/fakeredis fallbacks need neither).
+stores = ["psycopg[binary]>=3.1", "pgvector>=0.3"]
+server = ["fastapi>=0.110", "uvicorn>=0.29"]
+dev = ["pytest>=8.0", "fakeredis>=2.21"]
+
+[project.scripts]
+cdp-benchmark = "scripts.benchmark:main"
+cdp-warm = "cdp.jobs.warm:main"
+
+[tool.setuptools]
+packages = ["cdp", "cdp.embed", "cdp.cache", "cdp.store", "cdp.router", "cdp.jobs", "cdp.server"]
+
+[tool.pytest.ini_options]
+markers = [
+    "integration: requires live Redis and/or Postgres (CDP_REDIS_URL, CDP_POSTGRES_DSN)",
+]
+# Default run excludes integration so `pytest` is hermetic.
+addopts = "-m 'not integration'"

@@ -1,0 +1,28 @@
+# Off-peak cache warming: batch-embed and pre-generate answers for high-value
+# customer segments so the interactive path hits cache during business hours.
+# Runs on GPU spot capacity that Karpenter reclaims when the job finishes.
+# DEPLOYMENT STATE: not applied in this repo.
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: cdp-cache-warmer }
+spec:
+  # 02:00 UTC daily -- off-peak, when spot GPU is cheapest.
+  schedule: "0 2 * * *"
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: OnFailure
+          nodeSelector: { karpenter.sh/nodepool: embed-gpu }
+          tolerations:
+            - { key: nvidia.com/gpu, operator: Exists, effect: NoSchedule }
+          containers:
+            - name: warmer
+              image: ghcr.io/OWNER/cdp:latest
+              command: ["python", "-m", "cdp.jobs.warm", "--segment", "high-value"]
+              env:
+                - { name: CDP_EMBEDDINGS, value: "bedrock" }
+              resources:
+                limits: { nvidia.com/gpu: "1", cpu: "4", memory: "8Gi" }

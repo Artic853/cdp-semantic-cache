@@ -1,0 +1,73 @@
+name: ci
+
+on:
+  push: { branches: [main] }
+  pull_request: {}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      # Redis Stack gives us the RediSearch module, so the vector tier is
+      # exercised against the real FT.SEARCH path in CI, not only the
+      # brute-force fallback.
+      redis:
+        image: redis/redis-stack-server:latest
+        ports: ["6379:6379"]
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cdp
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -e ".[dev,server]"
+      # Unit + integration tests. Hashing backend keeps them hermetic and fast;
+      # the service containers cover the pgvector and RediSearch code paths.
+      - name: unit tests (hermetic)
+        run: pytest -q
+      - name: integration tests (real redis + pgvector)
+        env:
+          CDP_REDIS_URL: redis://localhost:6379
+          CDP_POSTGRES_DSN: postgresql://postgres:postgres@localhost:5432/cdp
+          CDP_EMBEDDINGS: hashing
+        run: pytest -q -m integration
+
+  ab-cache-gate:
+    # A/B gate: the semantic tier must add real hit rate over exact-only, or the
+    # change does not justify the vector infrastructure. This is a merge gate,
+    # not a report -- a regression in caching effectiveness fails the build.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -e ".[dev]"
+      - name: A/B cache hit-rate gate
+        env: { CDP_EMBEDDINGS: hashing }
+        run: python scripts/ab_gate.py --min-total-hit-rate 0.40 --min-semantic-uplift 0.03
+
+  canary:
+    needs: ab-cache-gate
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Deployment is gated on a real cluster + cloud credentials, which this
+      # project does not provision. The canary steps are declared so the
+      # release shape is reviewable; they are skipped without secrets.
+      - name: canary deploy (skipped without cluster credentials)
+        if: ${{ secrets.EKS_CLUSTER_NAME != '' }}
+        run: |
+          echo "would: kubectl set image deploy/cdp-router router=ghcr.io/${{ github.repository }}:${{ github.sha }}"
+          echo "would: shift 5% traffic, watch semantic_hit_rate + p99 for 10m, then promote"
+      - name: note
+        if: ${{ secrets.EKS_CLUSTER_NAME == '' }}
+        run: echo "No EKS credentials configured; canary is validate-only in this repo."

@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+data/*.json
+!data/.gitkeep
+# Committed as evidence for the numbers quoted in README.md.
+!data/benchmark.json
+*.db
+.env
+.terraform/
+*.tfstate
+*.tfstate.*
