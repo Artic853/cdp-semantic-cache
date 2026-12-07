@@ -100,6 +100,12 @@ Every backend sits behind a Protocol, so the router/cache/store never learn
 which is active. Selection is by environment variable — `CDP_EMBEDDINGS`,
 `CDP_GENERATOR`, `CDP_REDIS_URL`, `CDP_POSTGRES_DSN`.
 
+## Local service
+
+Install with `python -m pip install ".[dev,server]"` and run `cdp-benchmark --embeddings hashing --customers 20 --queries 200` to check the installed console entry point without a model download. Use the hashing backend for smoke tests only.
+
+The query API accepts customer identifiers of 1–128 ASCII letters, digits, underscores or hyphens. These values are used in Redis keys, scans and search filters. Map external IDs into that format before upgrading. Queries must contain 1–4,000 characters after trimming. Keep the demo on loopback. Bind IDs to authenticated identities before allowing shared access.
+
 ## Run it
 
 ```bash

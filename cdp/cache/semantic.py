@@ -163,7 +163,8 @@ class RediSearchIndex:
     def query(self, customer_id: str, vec: np.ndarray, k: int) -> list[tuple[str, float]]:
         from redis.commands.search.query import Query
 
-        escaped = customer_id.replace("-", r"\-")
+        from .keys import validate_customer_id
+        escaped = validate_customer_id(customer_id).replace("-", r"\-")
         q = (
             Query(f"(@customer_id:{{{escaped}}})=>[KNN {k} @vec $bv AS score]")
             .sort_by("score")

@@ -8,8 +8,11 @@ ENV PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 
 COPY pyproject.toml README.md ./
 COPY cdp ./cdp
+COPY scripts ./scripts
 RUN pip install --upgrade pip && pip install ".[bedrock,stores,server]"
 
+RUN useradd --create-home --uid 10001 router
+USER router
 EXPOSE 8080
 # create_app() builds the platform from environment configuration.
 CMD ["uvicorn", "cdp.server.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8080"]

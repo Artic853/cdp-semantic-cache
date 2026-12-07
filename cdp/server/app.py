@@ -11,17 +11,21 @@ from typing import Any
 
 try:
     from fastapi import FastAPI
-    from pydantic import BaseModel
+    from pydantic import BaseModel, Field, ConfigDict
 except ImportError:  # keep the package importable without the server extra
     FastAPI = None  # type: ignore
     BaseModel = object  # type: ignore
+    ConfigDict = dict
+    def Field(**kwargs):
+        return None
 
 from ..app import Platform, build_platform
 
 
 class QueryRequest(BaseModel):
-    customer_id: str
-    query: str
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+    customer_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,128}$")
+    query: str = Field(min_length=1, max_length=4000)
 
 
 def create_app(platform: Platform | None = None):

@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 
 from ..models import CacheHit
-from .keys import exact_key
+from .keys import exact_key, validate_customer_id
 
 
 class ExactCache:
@@ -48,7 +48,7 @@ class ExactCache:
         production shares a Redis with live traffic, and KEYS blocks the server
         for the whole scan.
         """
-        pattern = f"{self.namespace}:l1:{customer_id}:*"
+        pattern = f"{self.namespace}:l1:{validate_customer_id(customer_id)}:*"
         removed = 0
         for key in self.client.scan_iter(match=pattern, count=500):
             removed += int(self.client.delete(key))
