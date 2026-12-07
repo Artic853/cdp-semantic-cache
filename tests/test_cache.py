@@ -150,3 +150,20 @@ def test_promotion_moves_semantic_hit_to_l1(redis, embedder):
     # ...and via L1 (exact) on the immediate repeat of that phrasing.
     hit2 = cache.get("c1", "package arrived damaged", v2)
     assert hit2 is not None and hit2.tier == "exact"
+
+
+@pytest.mark.parametrize("customer", ["*", "c?", "cust:extra", "[ab]", "a|b", "", "x" * 129])
+def test_invalid_customer_cannot_widen_scan(redis, customer):
+    cache = ExactCache(redis)
+    cache.put("tenant-1", "question", "keep")
+    with pytest.raises(ValueError):
+        cache.invalidate_customer(customer)
+    assert cache.get("tenant-1", "question").response == "keep"
+
+
+def test_permitted_customer_invalidation(redis):
+    cache = ExactCache(redis)
+    for customer in ("tenant-1", "tenant_2"):
+        cache.put(customer, "question", customer)
+    assert cache.invalidate_customer("tenant-1") == 1
+    assert cache.get("tenant_2", "question").response == "tenant_2"
